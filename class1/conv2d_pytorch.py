@@ -1,0 +1,52 @@
+from pathlib import Path
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader, random_split
+from torchvision import datasets, transforms
+
+DATA_DIR = Path(__file__).resolve().parent.parent
+BARCH_SIZE = 256
+NUM_EPOCHS = 20
+
+def train(model, train_set):
+    train_loader = DataLoader(train_set, batch_size=BARCH_SIZE, shuffle=True, generator=torch.Generator().manual_seed(42))
+    loss_fn = nn.CrossEntropyLoss()
+    optimizer = torch.optim.SGD(model.parameters(), lr = 0.1)
+
+    for epoch in range(NUM_EPOCHS):
+        model.train()
+        total_loss = 0.0
+
+        for images, labels in train_loader:
+            optimizer.zero_grad()
+            logits = model(images)
+            loss = loss_fn(logits, labels)
+            loss.backward()
+            optimizer.step()
+
+            total_loss += loss.item() * len(labels)
+
+        train_loss = total_loss / len(train_set)
+        print(f"epoch: {epoch}   ,train_loss: {train_loss}")
+
+
+def main():
+    torch.manual_seed(42)
+    dataset = datasets.FashionMNIST(root=DATA_DIR, train=True, transform=transforms.ToTensor(), download=False)
+
+    train_set, valid_set = random_split(dataset, [50_000, 10_000], generator=torch.Generator().manual_seed(42))
+
+    cnn_model = nn.Sequential(
+        nn.Conv2d(1, 6, kernel_size=2, stride=1, padding=0, bias=0),
+        nn.ReLU(),
+        nn.AvgPool2d(kernel_size=2, stride=2, padding=0),
+        nn.Flatten(),
+        nn.Linear(1014, 10)
+        )
+
+    train(cnn_model, train_set)
+    # x = torch.zeros(1, 1, 28, 28)
+    # print(cnn_model(x).shape)
+
+if __name__ =="__main__":
+    main()
